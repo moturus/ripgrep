@@ -266,6 +266,7 @@ dependencies = [
  "globset",
  "log",
  "memchr",
+ "moto-rt",
  "regex-automata",
  "same-file",
  "walkdir",
@@ -320,6 +321,12 @@ checksum = "d1219ed1b7f229ee7104d281dd01d6802fe28bb6e95d292942c4daacdeb798c0"
 dependencies = [
  "libc",
 ]
+
+[[package]]
+name = "moto-rt"
+version = "0.17.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4bd9f2a3dda6c3a6800f30bdd2f313bafcb45a7857fb6a7cf1295e05141bd3ec"
 
 [[package]]
 name = "pcre2"

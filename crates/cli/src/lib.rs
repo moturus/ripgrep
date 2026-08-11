@@ -240,7 +240,13 @@ pub fn is_readable_stdin() -> bool {
         is_readable
     }
 
-    #[cfg(not(any(unix, windows)))]
+    #[cfg(target_os = "motor")]
+    fn imp() -> bool {
+        log::debug!("on Motor OS, treating non-terminal stdin as readable");
+        true
+    }
+
+    #[cfg(not(any(unix, windows, target_os = "motor")))]
     fn imp() -> bool {
         log::debug!("on non-{{Unix,Windows}}, assuming stdin is not readable");
         false

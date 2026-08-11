@@ -711,8 +711,9 @@ pub(crate) struct HyperlinkPath(Vec<u8>);
 
 impl HyperlinkPath {
     /// Returns a hyperlink path from an OS path.
-    #[cfg(unix)]
+    #[cfg(any(unix, target_os = "motor"))]
     pub(crate) fn from_path(original_path: &Path) -> Option<HyperlinkPath> {
+        #[cfg(unix)]
         use std::os::unix::ffi::OsStrExt;
 
         // We canonicalize the path in order to get an absolute version of it
@@ -746,7 +747,10 @@ impl HyperlinkPath {
                 return None;
             }
         };
+        #[cfg(unix)]
         let bytes = path.as_os_str().as_bytes();
+        #[cfg(target_os = "motor")]
+        let bytes = path.as_os_str().as_encoded_bytes();
         // This should not be possible since one imagines that canonicalization
         // should always return an absolute path. But it doesn't actually
         // appear guaranteed by POSIX, so we check whether it's true or not and
@@ -877,7 +881,7 @@ impl HyperlinkPath {
     }
 
     /// For other platforms (not windows, not unix), return None and log a debug message.
-    #[cfg(not(any(windows, unix)))]
+    #[cfg(not(any(windows, unix, target_os = "motor")))]
     pub(crate) fn from_path(original_path: &Path) -> Option<HyperlinkPath> {
         log::debug!("hyperlinks are not supported on this platform");
         None
@@ -1090,6 +1094,11 @@ mod tests {
             HyperlinkFormat::from_str("foo://{bar{{}").unwrap_err(),
             err(InvalidVariable("bar{{".to_string())),
         );
+    }
+
+    #[test]
+    fn encode_hyperlink_path() {
+        assert_eq!(HyperlinkPath::encode(b"/tmp/a b:#").0, b"/tmp/a%20b:%23",);
     }
 
     #[test]

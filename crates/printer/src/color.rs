@@ -9,7 +9,7 @@ use termcolor::{Color, ColorSpec, ParseColorError};
 /// recently added specifications override previously added specifications.
 pub fn default_color_specs() -> Vec<UserColorSpec> {
     vec![
-        #[cfg(unix)]
+        #[cfg(any(unix, target_os = "motor"))]
         "path:fg:magenta".parse().unwrap(),
         #[cfg(windows)]
         "path:fg:cyan".parse().unwrap(),

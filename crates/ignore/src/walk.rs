@@ -10,9 +10,11 @@ use std::{
 
 use {
     crossbeam_deque::{Stealer, Worker as Deque},
-    same_file::Handle,
     walkdir::WalkDir,
 };
+
+#[cfg(not(target_os = "motor"))]
+use same_file::Handle;
 
 use crate::{
     Error, PartialErrorBuilder,
@@ -22,6 +24,39 @@ use crate::{
     overrides::Override,
     types::Types,
 };
+
+#[cfg(target_os = "motor")]
+#[derive(Debug, Eq, Hash, PartialEq)]
+struct Handle {
+    entry_id: u128,
+}
+
+#[cfg(target_os = "motor")]
+impl Handle {
+    fn from_path<P: AsRef<Path>>(path: P) -> io::Result<Handle> {
+        let path = path.as_ref().to_str().ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "Motor OS paths must be valid UTF-8",
+            )
+        })?;
+        let attr = moto_rt::fs::stat(path).map_err(|err| {
+            io::Error::other(format!(
+                "failed to inspect Motor OS file identity: {err}"
+            ))
+        })?;
+        Handle::from_entry_id(attr.entry_id)
+    }
+
+    fn from_entry_id(entry_id: u128) -> io::Result<Handle> {
+        if entry_id == 0 {
+            return Err(io::Error::other(
+                "Motor OS filesystem returned an unknown file identity",
+            ));
+        }
+        Ok(Handle { entry_id })
+    }
+}
 
 /// A directory entry with a possible error attached.
 ///
@@ -371,13 +406,22 @@ impl DirEntryRaw {
         })
     }
 
-    // Placeholder implementation to allow compiling on non-standard platforms
-    // (e.g. wasm32).
-    #[cfg(not(any(windows, unix)))]
+    #[cfg(target_os = "motor")]
     fn from_entry_os(
         depth: usize,
         ent: &fs::DirEntry,
         ty: fs::FileType,
+    ) -> Result<DirEntryRaw, Error> {
+        Ok(DirEntryRaw { path: ent.path(), ty, follow_link: false, depth })
+    }
+
+    // Placeholder implementation to allow compiling on non-standard platforms
+    // (e.g. wasm32).
+    #[cfg(not(any(windows, unix, target_os = "motor")))]
+    fn from_entry_os(
+        _depth: usize,
+        _ent: &fs::DirEntry,
+        _ty: fs::FileType,
     ) -> Result<DirEntryRaw, Error> {
         Err(Error::Io(io::Error::new(
             io::ErrorKind::Other,
@@ -421,13 +465,29 @@ impl DirEntryRaw {
         })
     }
 
-    // Placeholder implementation to allow compiling on non-standard platforms
-    // (e.g. wasm32).
-    #[cfg(not(any(windows, unix)))]
+    #[cfg(target_os = "motor")]
     fn from_path(
         depth: usize,
         pb: PathBuf,
         link: bool,
+    ) -> Result<DirEntryRaw, Error> {
+        let md = fs::metadata(&pb)
+            .map_err(|err| Error::Io(err).with_depth(depth).with_path(&pb))?;
+        Ok(DirEntryRaw {
+            path: pb,
+            ty: md.file_type(),
+            follow_link: link,
+            depth,
+        })
+    }
+
+    // Placeholder implementation to allow compiling on non-standard platforms
+    // (e.g. wasm32).
+    #[cfg(not(any(windows, unix, target_os = "motor")))]
+    fn from_path(
+        _depth: usize,
+        _pb: PathBuf,
+        _link: bool,
     ) -> Result<DirEntryRaw, Error> {
         Err(Error::Io(io::Error::new(
             io::ErrorKind::Other,
@@ -2102,6 +2162,7 @@ fn should_skip_entry(ig: &Ignore, dent: &DirEntry) -> bool {
 ///
 /// This can be used to ensure that we do not attempt to search a file that we
 /// may also be writing to.
+#[cfg(not(target_os = "motor"))]
 fn stdout_handle() -> Option<Handle> {
     let h = match Handle::stdout() {
         Err(_) => return None,
@@ -2115,6 +2176,15 @@ fn stdout_handle() -> Option<Handle> {
         return None;
     }
     Some(h)
+}
+
+#[cfg(target_os = "motor")]
+fn stdout_handle() -> Option<Handle> {
+    let attr = moto_rt::fs::get_file_attr(moto_rt::FD_STDOUT).ok()?;
+    if attr.file_type != moto_rt::fs::FILETYPE_FILE {
+        return None;
+    }
+    Handle::from_entry_id(attr.entry_id).ok()
 }
 
 /// Returns true if and only if the given directory entry is believed to be
