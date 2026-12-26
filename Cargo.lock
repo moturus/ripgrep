@@ -324,9 +324,9 @@ dependencies = [
 
 [[package]]
 name = "moto-rt"
-version = "0.17.2"
+version = "0.17.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4bd9f2a3dda6c3a6800f30bdd2f313bafcb45a7857fb6a7cf1295e05141bd3ec"
+checksum = "366bae14c126f977fccc76f8cf3ffa49e1ad3b317b1f107ddea0ee66e90cf477"
 
 [[package]]
 name = "pcre2"
